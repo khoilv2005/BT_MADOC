@@ -1,0 +1,94 @@
+title: NT230 Anti-Analysis Demo - Process Creation Detection
+id: nt230-anti-analysis-demo-g10
+status: experimental
+description: >
+  Detects execution of NT230 anti-dynamic analysis demo samples (G10 Group).
+  These samples perform anti-debugging, anti-VM, and anti-sandbox checks
+  before executing their payload.
+author: G10 Group
+date: 2026/05/12
+references:
+  - "NT230 Lab Assignment - Anti-Dynamic Analysis"
+tags:
+  - attack.defense_evasion
+  - attack.t1497  # Virtualization/Sandbox Evasion
+  - attack.t1622  # Debugger Evasion
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_process:
+    Image|endswith:
+      - '\sample_basic.exe'
+      - '\sample_advanced.exe'
+  condition: selection_process
+falsepositives:
+  - Security research tools
+  - Malware analysis lab exercises
+level: low
+
+---
+
+title: NT230 Anti-Analysis Demo - VM Registry Access Detection
+id: nt230-anti-analysis-registry-g10
+status: experimental
+description: >
+  Detects registry access patterns associated with VM/sandbox detection
+  techniques used by NT230 demo samples.
+author: G10 Group
+date: 2026/05/12
+references:
+  - "NT230 Lab Assignment - Anti-Dynamic Analysis"
+tags:
+  - attack.defense_evasion
+  - attack.t1012  # Query Registry
+  - attack.t1497.001  # System Checks
+logsource:
+  product: windows
+  category: registry_access
+detection:
+  selection_vm_keys:
+    TargetObject|contains:
+      - 'VMware, Inc.'
+      - 'VMware Tools'
+      - 'VirtualBox Guest Additions'
+      - 'Oracle\VirtualBox'
+      - 'Virtual Machine\Guest\Parameters'
+      - 'Services\VBoxGuest'
+      - 'Services\VBoxMouse'
+      - 'Services\vmci'
+      - 'Services\vmhgfs'
+      - 'Services\VMTools'
+  filter_known_tools:
+    Image|endswith:
+      - '\vmtoolsd.exe'
+      - '\VBoxService.exe'
+  condition: selection_vm_keys and not filter_known_tools
+falsepositives:
+  - Legitimate VM management software
+  - Security analysis tools checking VM status
+level: medium
+
+---
+
+title: NT230 Anti-Analysis Demo - Simulated Infection Marker
+id: nt230-anti-analysis-infection-g10
+status: experimental
+description: >
+  Detects creation of simulated infection marker file by NT230 demo samples.
+author: G10 Group
+date: 2026/05/12
+tags:
+  - attack.execution
+  - attack.t1059  # Command and Scripting Interpreter
+logsource:
+  product: windows
+  category: file_event
+detection:
+  selection:
+    TargetFilename|contains:
+      - '\LabDemo\infected_marker.txt'
+  condition: selection
+falsepositives:
+  - Lab exercises creating marker files
+level: low
