@@ -100,7 +100,6 @@ REM Tương tự nhưng output là basic_x86.exe / advanced_x86.exe
 | Anti-VM Artifact | ✅ | ✅ |
 | Anti-VM Hardware | ❌ | ✅ |
 | Anti-sandbox Mouse | ✅ | ✅ |
-| Anti-sandbox Sleep | ❌ | ✅ |
 
 ### ⚠️ Lưu ý quan trọng
 

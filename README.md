@@ -45,9 +45,7 @@ Nếu chương trình phát hiện môi trường phân tích, process sẽ exit
 │   └── CMakeLists.txt               # Build bằng CMake
 ├── bin/                             # File PE và object đã build
 ├── rules/                           # YARA và Sigma rules
-├── TESTING_GUIDE.md                 # Hướng dẫn test chi tiết
 ├── DEMO_REPRODUCTION_GUIDE.md       # Hướng dẫn tái hiện demo
-├── Đề bài.md                        # Đề bài gốc
 └── [NT230.Q21.ANTT]_BTLT_GROUP10.docx
 ```
 
@@ -61,7 +59,7 @@ Yêu cầu:
 Chạy:
 
 ```powershell
-cd "D:\UIT\Cơ chế\BT\source"
+cd "source"
 .\build.bat
 ```
 
@@ -79,7 +77,7 @@ basic_x86.exe
 Chạy trong môi trường sạch:
 
 ```powershell
-cd "D:\UIT\Cơ chế\BT\bin"
+cd "bin"
 .\advanced_x64.exe
 ```
 
@@ -125,5 +123,4 @@ rules\nt230_g10_sigma.yml
 ## Tài Liệu Hướng Dẫn
 
 - `DEMO_REPRODUCTION_GUIDE.md`: các bước tái hiện demo đầy đủ.
-- `TESTING_GUIDE.md`: test case, screenshot cần chụp, troubleshoot.
 - `source/README.md`: mô tả source code và build trong thư mục source.
