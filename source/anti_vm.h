@@ -12,7 +12,7 @@
 
 // --- Method 1: Artifact-based ---
 
-// Kiểm tra registry keys đặc trưng của VMware/VirtualBox/Hyper-V
+// Kiểm tra registry keys đặc trưng của VMware/VirtualBox/Parallels guest
 bool CheckVM_Registry();
 
 // Kiểm tra process đặc trưng VM (vmtoolsd.exe, VBoxService.exe, ...)

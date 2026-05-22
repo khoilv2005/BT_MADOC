@@ -30,15 +30,15 @@
  */
 bool CheckVM_Registry()
 {
-    // Danh sách registry key đặc trưng VM
+    // Danh sách registry key CHỈ tồn tại BÊN TRONG VM guest
+    // Lưu ý: KHÔNG check Hyper-V (máy thật bật WSL/Docker)
+    // KHÔNG check vmci/vmhgfs (VMware Workstation cài trên host cũng có)
     const wchar_t* vmRegKeys[] = {
-        // VMware
+        // VMware Guest — chỉ có khi cài VMware Tools bên trong VM
         L"SOFTWARE\\VMware, Inc.\\VMware Tools",
-        // VirtualBox
+        // VirtualBox Guest — chỉ có khi cài Guest Additions
         L"SOFTWARE\\Oracle\\VirtualBox Guest Additions",
-        // Hyper-V
-        L"SOFTWARE\\Microsoft\\Virtual Machine\\Guest\\Parameters",
-        // Parallels
+        // Parallels Guest
         L"SOFTWARE\\Parallels\\Parallels Tools",
     };
 
@@ -48,18 +48,19 @@ bool CheckVM_Registry()
         if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, keyPath, 0, KEY_READ, &hKey) == ERROR_SUCCESS)
         {
             RegCloseKey(hKey);
-            return true; // Tìm thấy artifact VM
+            DebugLogf(L"[VM] Registry key found: %s", keyPath);
+            return true;
         }
     }
 
-    // Kiểm tra thêm trong HKLM\SYSTEM\CurrentControlSet\Services
+    // Service keys — CHỈ kiểm tra các service guest-only
+    // (VBoxGuest, VBoxVideo, vmmouse, VMTools)
+    // KHÔNG check vmci, vmhgfs vì VMware Workstation host cũng tạo
     const wchar_t* vmServiceKeys[] = {
         L"SYSTEM\\CurrentControlSet\\Services\\VBoxGuest",
         L"SYSTEM\\CurrentControlSet\\Services\\VBoxMouse",
         L"SYSTEM\\CurrentControlSet\\Services\\VBoxSF",
         L"SYSTEM\\CurrentControlSet\\Services\\VBoxVideo",
-        L"SYSTEM\\CurrentControlSet\\Services\\vmci",
-        L"SYSTEM\\CurrentControlSet\\Services\\vmhgfs",
         L"SYSTEM\\CurrentControlSet\\Services\\vmmouse",
         L"SYSTEM\\CurrentControlSet\\Services\\VMTools",
     };
@@ -69,6 +70,7 @@ bool CheckVM_Registry()
         if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, keyPath, 0, KEY_READ, &hKey) == ERROR_SUCCESS)
         {
             RegCloseKey(hKey);
+            DebugLogf(L"[VM] Service registry key found: %s", keyPath);
             return true;
         }
     }
@@ -92,6 +94,8 @@ bool CheckVM_Registry()
  */
 bool CheckVM_Process()
 {
+    // Lưu ý: KHÔNG check vmcompute.exe (Hyper-V) vì máy thật
+    // Windows 10/11 có bật WSL/Docker sẽ có process này
     const wchar_t* vmProcesses[] = {
         // VMware
         L"vmtoolsd.exe",
@@ -103,8 +107,6 @@ bool CheckVM_Process()
         L"VBoxTray.exe",
         // QEMU
         L"qemu-ga.exe",
-        // Hyper-V
-        L"vmcompute.exe",
     };
 
     HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -123,6 +125,7 @@ bool CheckVM_Process()
                 if (_wcsicmp(pe32.szExeFile, vmProc) == 0)
                 {
                     CloseHandle(hSnapshot);
+                    DebugLogf(L"[VM] VM process found: %s", vmProc);
                     return true; // Tìm thấy process VM
                 }
             }
@@ -148,12 +151,12 @@ bool CheckVM_Process()
 bool CheckVM_MACAddress()
 {
     // OUI prefixes của VM (3 bytes đầu)
+    // Lưu ý: Loại bỏ Hyper-V OUI (00:15:5D)
     const BYTE vmOUI[][3] = {
         {0x00, 0x0C, 0x29}, // VMware
         {0x00, 0x50, 0x56}, // VMware
         {0x00, 0x05, 0x69}, // VMware
         {0x08, 0x00, 0x27}, // VirtualBox
-        {0x00, 0x15, 0x5D}, // Hyper-V
         {0x00, 0x1C, 0x42}, // Parallels
         {0x52, 0x54, 0x00}, // QEMU/KVM
     };
@@ -168,22 +171,43 @@ bool CheckVM_MACAddress()
     if (GetAdaptersInfo(pAdapterInfo, &bufLen) != ERROR_SUCCESS)
         return false;
 
+    // Logic: chỉ coi là VM nếu TẤT CẢ NIC đều có VM OUI
+    // Máy host có VMware cũng tạo VMnet adapter (VM OUI)
+    // nhưng luôn có ít nhất 1 NIC vật lý (non-VM OUI)
+    int totalAdapters = 0;
+    int vmAdapters = 0;
+
     PIP_ADAPTER_INFO pAdapter = pAdapterInfo;
     while (pAdapter)
     {
         if (pAdapter->AddressLength >= 3)
         {
+            totalAdapters++;
+            bool isVmMAC = false;
+
             for (const auto& oui : vmOUI)
             {
                 if (pAdapter->Address[0] == oui[0] &&
                     pAdapter->Address[1] == oui[1] &&
                     pAdapter->Address[2] == oui[2])
                 {
-                    return true; // MAC prefix khớp VM
+                    isVmMAC = true;
+                    break;
                 }
             }
+
+            if (isVmMAC)
+                vmAdapters++;
         }
         pAdapter = pAdapter->Next;
+    }
+
+    // VM: tất cả adapter đều là VM OUI
+    // Host: có ít nhất 1 adapter vật lý (non-VM OUI)
+    if (totalAdapters > 0 && vmAdapters == totalAdapters)
+    {
+        DebugLogf(L"[VM] All %d adapters have VM MAC OUI", totalAdapters);
+        return true;
     }
 
     return false;

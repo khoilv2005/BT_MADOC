@@ -44,87 +44,70 @@ int WINAPI WinMain(
     // Không sử dụng các tham số này
     UNREFERENCED_PARAMETER(hInstance);
     UNREFERENCED_PARAMETER(hPrevInstance);
-    UNREFERENCED_PARAMETER(lpCmdLine);
     UNREFERENCED_PARAMETER(nCmdShow);
 
-    bool isAnalysisEnvironment = false;
+    // Phân tích command line để hỗ trợ test nhanh các module
+    if (lpCmdLine != NULL && (strstr(lpCmdLine, "test-sleep") != NULL))
+    {
+        g_SimulateSleepSkip = true;
+        DebugLog(L"[Test] Sleep skipping simulation enabled via command line.");
+    }
+
+    bool debuggerDetected = false;
+    bool vmDetected = false;
+    bool sandboxDetected = false;
 
     // ========================================================
     // STEP 1: Anti-Debugging Check
     // ========================================================
     DebugLog(L"=== Anti-Debugging Check ===");
 
-#ifdef BASIC_BUILD
-    // Bản Basic: chỉ dùng Windows API
-    if (IsDebuggerDetected_Basic())
-    {
-        DebugLog(L"[!] Debugger detected (Basic - API check)");
-        isAnalysisEnvironment = true;
-    }
-#else
-    // Bản Advanced: API + Manual PEB + Timing
-    if (IsDebuggerDetected_Advanced())
-    {
-        DebugLog(L"[!] Debugger detected (Advanced - API + Manual)");
-        isAnalysisEnvironment = true;
-    }
+    if (CheckDebugger_API_IsDebuggerPresent()) { debuggerDetected = true; }
+    if (CheckDebugger_API_CheckRemote())       { debuggerDetected = true; }
+
+#ifndef BASIC_BUILD
+    // Bản Advanced: thêm Manual PEB + Timing
+    if (CheckDebugger_Manual_PEB())            { debuggerDetected = true; }
+    if (CheckDebugger_Timing())                { debuggerDetected = true; }
 #endif
 
     // ========================================================
     // STEP 2: Anti-VM Check
+    // Chạy từng check riêng lẻ để biết chính xác cái nào trigger
     // ========================================================
-    if (!isAnalysisEnvironment)
-    {
-        DebugLog(L"=== Anti-VM Check ===");
+    DebugLog(L"=== Anti-VM Check ===");
 
-#ifdef BASIC_BUILD
-        // Bản Basic: chỉ artifact-based
-        if (IsVMDetected_Basic())
-        {
-            DebugLog(L"[!] VM detected (Basic - Artifact check)");
-            isAnalysisEnvironment = true;
-        }
-#else
-        // Bản Advanced: artifact + hardware
-        if (IsVMDetected_Advanced())
-        {
-            DebugLog(L"[!] VM detected (Advanced - Artifact + Hardware)");
-            isAnalysisEnvironment = true;
-        }
+    if (CheckVM_Registry())     { vmDetected = true; }
+    if (CheckVM_Process())      { vmDetected = true; }
+    if (CheckVM_MACAddress())   { vmDetected = true; }
+
+#ifndef BASIC_BUILD
+    // Bản Advanced thêm hardware checks
+    if (CheckVM_DiskSize())     { vmDetected = true; }
+    if (CheckVM_RAM())          { vmDetected = true; }
+    if (CheckVM_CPUCores())     { vmDetected = true; }
 #endif
-    }
 
     // ========================================================
     // STEP 3: Anti-Sandbox Check
     // ========================================================
-    if (!isAnalysisEnvironment)
-    {
-        DebugLog(L"=== Anti-Sandbox Check ===");
+    DebugLog(L"=== Anti-Sandbox Check ===");
 
-#ifdef BASIC_BUILD
-        // Bản Basic: mouse movement
-        if (IsSandboxDetected_Basic())
-        {
-            DebugLog(L"[!] Sandbox detected (Basic - Mouse check)");
-            isAnalysisEnvironment = true;
-        }
-#else
-        // Bản Advanced: mouse + sleep acceleration
-        if (IsSandboxDetected_Advanced())
-        {
-            DebugLog(L"[!] Sandbox detected (Advanced - Mouse + Sleep)");
-            isAnalysisEnvironment = true;
-        }
+    if (CheckSandbox_MouseMovement())       { sandboxDetected = true; }
+
+#ifndef BASIC_BUILD
+    // Bản Advanced: thêm sleep acceleration
+    if (CheckSandbox_SleepAcceleration())   { sandboxDetected = true; }
 #endif
-    }
 
     // ========================================================
     // STEP 4: Quyết định hành vi
     // ========================================================
-    if (isAnalysisEnvironment)
+    if (debuggerDetected || vmDetected || sandboxDetected)
     {
-        // PHÁT HIỆN môi trường phân tích → exit im lặng
-        DebugLog(L"[!] Analysis environment detected. Exiting silently...");
+        // PHÁT HIỆN môi trường phân tích → exit im lặng, không chạy payload
+        DebugLog(L"[!] Analysis environment detected!");
+        DebugLog(L"[!] Exiting silently after detection...");
         ExitProcess(0);
     }
     else

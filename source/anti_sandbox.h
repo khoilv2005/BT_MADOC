@@ -3,6 +3,9 @@
 
 #include <windows.h>
 
+// Biến toàn cục để giả lập bypass/skip sleep khi test
+extern bool g_SimulateSleepSkip;
+
 // ============================================================
 // Anti-Sandbox Module
 // Nghiên cứu 3 kỹ thuật, triển khai 1 kỹ thuật:
